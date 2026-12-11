@@ -5,7 +5,7 @@ VisualStudioVersion = 15.0.28307.489
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DNS Manager", "DNS Manager\DNS Manager.csproj", "{8B1F42C5-E722-4317-BEF9-79A1FB3EDB4B}"
 EndProject
-Project("{930C7802-8A8C-48F9-8165-68863BCCD9DD}") = "DNS Manager Installer", "DNS Manager Installer\DNS Manager Installer.wixproj", "{253174AB-EC39-46A8-A896-A04B5087C2CA}"
+Project("{978C614F-708E-4E1A-B201-565925725DBA}") = "DNS Manager Installer", "DNS Manager Installer\DNS Manager Installer.vdproj", "{253174AB-EC39-46A8-A896-A04B5087C2CA}"
 	ProjectSection(ProjectDependencies) = postProject
 		{8B1F42C5-E722-4317-BEF9-79A1FB3EDB4B} = {8B1F42C5-E722-4317-BEF9-79A1FB3EDB4B}
 	EndProjectSection

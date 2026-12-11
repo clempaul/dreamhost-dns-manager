@@ -45,13 +45,12 @@
             this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             this.aboutToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.dataGridView = new System.Windows.Forms.DataGridView();
+            this.SelectRecord = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             this.account_id = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.zone = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.Editable = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             this.Record = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.Value = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.Type = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.Comment = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.toolStripStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.panel1 = new System.Windows.Forms.Panel();
@@ -203,25 +202,37 @@
             this.dataGridView.AllowUserToDeleteRows = false;
             this.dataGridView.AllowUserToOrderColumns = true;
             this.dataGridView.AllowUserToResizeRows = false;
+            this.dataGridView.AutoGenerateColumns = false;
             this.dataGridView.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.dataGridView.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.dataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.SelectRecord,
             this.account_id,
             this.zone,
-            this.Editable,
             this.Record,
             this.Value,
-            this.Type,
-            this.Comment});
+            this.Type});
             this.dataGridView.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dataGridView.Location = new System.Drawing.Point(0, 0);
-            this.dataGridView.MultiSelect = false;
+            this.dataGridView.MultiSelect = true;
             this.dataGridView.Name = "dataGridView";
-            this.dataGridView.ReadOnly = true;
+            this.dataGridView.ReadOnly = false;
             this.dataGridView.RowHeadersVisible = false;
             this.dataGridView.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             this.dataGridView.Size = new System.Drawing.Size(904, 429);
             this.dataGridView.TabIndex = 2;
+            this.dataGridView.CurrentCellDirtyStateChanged += new System.EventHandler(this.dataGridView_CurrentCellDirtyStateChanged);
+            this.dataGridView.DataBindingComplete += new System.Windows.Forms.DataGridViewBindingCompleteEventHandler(this.dataGridView_DataBindingComplete);
+            this.dataGridView.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(this.dataGridView_CellPainting);
+            // 
+            // SelectRecord
+            // 
+            this.SelectRecord.HeaderText = "";
+            this.SelectRecord.Name = "SelectRecord";
+            this.SelectRecord.ReadOnly = false;
+            this.SelectRecord.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
+            this.SelectRecord.ToolTipText = "Select record";
+            this.SelectRecord.Width = 28;
             // 
             // account_id
             // 
@@ -239,24 +250,13 @@
             this.zone.ReadOnly = true;
             this.zone.Visible = false;
             // 
-            // Editable
-            // 
-            this.Editable.DataPropertyName = "editable";
-            this.Editable.HeaderText = "";
-            this.Editable.Name = "Editable";
-            this.Editable.ReadOnly = true;
-            this.Editable.Resizable = System.Windows.Forms.DataGridViewTriState.True;
-            this.Editable.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
-            this.Editable.ToolTipText = "Editable";
-            this.Editable.Width = 20;
-            // 
             // Record
             // 
             this.Record.DataPropertyName = "record";
             this.Record.HeaderText = "Record";
             this.Record.Name = "Record";
             this.Record.ReadOnly = true;
-            this.Record.Width = 200;
+            this.Record.Width = 300;
             // 
             // Value
             // 
@@ -264,6 +264,7 @@
             this.Value.HeaderText = "Value";
             this.Value.Name = "Value";
             this.Value.ReadOnly = true;
+            this.Value.Width = 400;
             // 
             // Type
             // 
@@ -272,13 +273,6 @@
             this.Type.Name = "Type";
             this.Type.ReadOnly = true;
             // 
-            // Comment
-            // 
-            this.Comment.DataPropertyName = "comment";
-            this.Comment.HeaderText = "Comment";
-            this.Comment.Name = "Comment";
-            this.Comment.ReadOnly = true;
-            this.Comment.Width = 200;
             // 
             // statusStrip1
             // 
@@ -340,6 +334,7 @@
         private System.Windows.Forms.ToolStripButton toolStripButtonReload;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
         private System.Windows.Forms.DataGridView dataGridView;
+        private System.Windows.Forms.DataGridViewCheckBoxColumn SelectRecord;
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel;
         private System.Windows.Forms.ToolStripButton toolStripButtonSelectZone;
@@ -350,11 +345,8 @@
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
         private System.Windows.Forms.DataGridViewTextBoxColumn account_id;
         private System.Windows.Forms.DataGridViewTextBoxColumn zone;
-        private System.Windows.Forms.DataGridViewCheckBoxColumn Editable;
         private System.Windows.Forms.DataGridViewTextBoxColumn Record;
         private System.Windows.Forms.DataGridViewTextBoxColumn Value;
         private System.Windows.Forms.DataGridViewTextBoxColumn Type;
-        private System.Windows.Forms.DataGridViewTextBoxColumn Comment;
     }
 }
-

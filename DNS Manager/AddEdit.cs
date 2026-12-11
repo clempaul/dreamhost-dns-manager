@@ -1,9 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
-using System.Linq;
 using System.Windows.Forms;
-using clempaul;
-using clempaul.Dreamhost.ResponseData;
 
 namespace DNS_Manager
 {
@@ -14,18 +11,23 @@ namespace DNS_Manager
 
         private DreamhostAPI API;
         private DNSRecord Record;
+        private string Domain;
+        private bool OperationAccepted;
+        private bool OperationDetached;
+
+        internal Action<string> BackgroundStatusChanged { get; set; }
+        internal Action<bool, string> BackgroundOperationCompleted { get; set; }
 
         private bool IsEdit = false;
 
-        public AddEdit(DreamhostAPI API, DNSRecord Record)
-            : this(API)
+        internal AddEdit(DreamhostAPI API, DNSRecord Record)
+            : this(API, Record.zone)
         {
             this.IsEdit = true;
             this.Record = Record;
 
             this.Text = "Edit Record";
             this.textBoxRecord.Text = this.Record.record;
-            this.textBoxComment.Text = this.Record.comment;
             this.textBoxValue.Text = this.Record.value;
             this.comboBoxType.Text = this.Record.type;
             this.textBoxRecord.Enabled = false;
@@ -33,20 +35,33 @@ namespace DNS_Manager
 
             this.EditRecord.DoWork += new DoWorkEventHandler(EditRecord_DoWork);
             this.EditRecord.RunWorkerCompleted += new RunWorkerCompletedEventHandler(EditRecord_RunWorkerCompleted);
+            this.EditRecord.WorkerReportsProgress = true;
+            this.EditRecord.ProgressChanged += new ProgressChangedEventHandler(Record_ProgressChanged);
         }
 
-        public AddEdit(DreamhostAPI API)
+        internal AddEdit(DreamhostAPI API, string domain)
         {
             InitializeComponent();
 
             this.API = API;
+            this.Domain = domain;
+            this.FormClosing += new FormClosingEventHandler(AddEdit_FormClosing);
 
             this.AddRecord.DoWork += new DoWorkEventHandler(AddRecord_DoWork);
             this.AddRecord.RunWorkerCompleted += new RunWorkerCompletedEventHandler(AddRecord_RunWorkerCompleted);
+            this.AddRecord.WorkerReportsProgress = true;
+            this.AddRecord.ProgressChanged += new ProgressChangedEventHandler(Record_ProgressChanged);
         }
 
         void AddRecord_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
+            if (this.OperationDetached)
+            {
+                if (this.BackgroundOperationCompleted != null)
+                    this.BackgroundOperationCompleted(e.Error == null, e.Error == null ? null : e.Error.Message);
+                return;
+            }
+
             if (e.Error == null)
             {
                 this.DialogResult = DialogResult.OK;
@@ -54,54 +69,13 @@ namespace DNS_Manager
             }
             else
             {
-                if (e.Error.Message == "CNAME_already_on_record")
-                {
-                    MessageBox.Show("There can only be one CNAME for this record.", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message == "CNAME_must_be_only_record")
-                {
-                    MessageBox.Show("A CNAME already exists for this record.", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message.Contains("invalid_record"))
-                {
-                    MessageBox.Show("This record is invalid:\n" + e.Error.Message.Replace("invalid_record\t", "").CapitaliseFirstLetter(), "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message.Contains("invalid_value"))
-                {
-                    MessageBox.Show("This value is invalid:\n" + e.Error.Message.Replace("invalid_value\t", "").CapitaliseFirstLetter(), "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message == "no_such_zone")
-                {
-                    MessageBox.Show("Unable to add record to this zone", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message == "record_already_exists_not_editable")
-                {
-                    MessageBox.Show("This record already exists and is not editable", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message == "record_already_exists_remove_first")
-                {
-                    MessageBox.Show("This record already exists.\nPlease try editing it or removing it first.", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else if (e.Error.Message.Contains("internal_error"))
-                {
-                    if (MessageBox.Show("An internal error has occurred", "Dreamhost DNS Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry)
-                    {
-                        this.AddRecord.RunWorkerAsync(this.BuildRecord());
-                        return;
-                    }
-                }
-                else
-                {
-                    if (MessageBox.Show(e.Error.Message, "Dreamhost DNS Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry)
-                    {
-                        this.AddRecord.RunWorkerAsync(this.BuildRecord());
-                        return;
-                    }
-                }
-
+                if (this.BackgroundOperationCompleted != null)
+                    this.BackgroundOperationCompleted(false, e.Error.Message);
+                MessageBox.Show(e.Error.Message, "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                this.OperationAccepted = false;
                 this.buttonSave.Enabled = true;
                 this.buttonCancel.Enabled = true;
-                this.textBoxComment.Enabled = true;
+                this.buttonCancel.Text = "Cancel";
                 this.textBoxValue.Enabled = true;
                 this.textBoxRecord.Enabled = true;
                 this.comboBoxType.Enabled = true;
@@ -110,6 +84,13 @@ namespace DNS_Manager
 
         void EditRecord_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
+            if (this.OperationDetached)
+            {
+                if (this.BackgroundOperationCompleted != null)
+                    this.BackgroundOperationCompleted(e.Error == null, e.Error == null ? null : e.Error.Message);
+                return;
+            }
+
             if (e.Error == null)
             {
                 this.DialogResult = DialogResult.OK;
@@ -117,79 +98,63 @@ namespace DNS_Manager
             }
             else
             {
-                if (e.Error.Message == "internal_error_could_not_destroy_record"
-                    || e.Error.Message == "internal_error_could_not_update_zone")
-                {
-                    if (MessageBox.Show("An internal error has occurred.", "Dreamhost DNS Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry)
-                    {
-                        this.EditRecord.RunWorkerAsync(this.BuildRecord());
-                        return;
-                    }
-                }
-                else if (e.Error.Message.Contains("invalid_value"))
-                {
-                    MessageBox.Show("This value is invalid:\n" + 
-                        e.Error.Message.Replace("invalid_value\t", "").CapitaliseFirstLetter()
-                        + "\nThe previous record has been deleted.", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-
-                    this.IsEdit = false;
-                    this.textBoxRecord.Enabled = true;
-                    this.comboBoxType.Enabled = true;
-                }
-                else
-                {
-                    if (MessageBox.Show(e.Error.Message, "Dreamhost DNS Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry)
-                    {
-                        this.EditRecord.RunWorkerAsync(this.BuildRecord());
-                        return;
-                    }
-                }
-
+                if (this.BackgroundOperationCompleted != null)
+                    this.BackgroundOperationCompleted(false, e.Error.Message);
+                MessageBox.Show(e.Error.Message, "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                this.OperationAccepted = false;
                 this.buttonSave.Enabled = true;
                 this.buttonCancel.Enabled = true;
-                this.textBoxComment.Enabled = true;
+                this.buttonCancel.Text = "Cancel";
                 this.textBoxValue.Enabled = true;
             }
         }
 
         void AddRecord_DoWork(object sender, DoWorkEventArgs e)
         {
-            this.API.DNS.AddRecord((DNSRecord)e.Argument);
-            System.Threading.Thread.Sleep(3000);
+            BackgroundWorker worker = (BackgroundWorker)sender;
+            worker.ReportProgress(0, "Sending DNS change...");
+            this.API.AddRecord(this.Domain, (DNSRecord)e.Argument,
+                message => worker.ReportProgress(0, message),
+                () => worker.ReportProgress(1, "Accepted. Close to continue in background."));
         }
 
         void EditRecord_DoWork(object sender, DoWorkEventArgs e)
         {
-            this.API.DNS.RemoveRecord(this.Record);
+            BackgroundWorker worker = (BackgroundWorker)sender;
+            worker.ReportProgress(0, "Sending DNS change...");
+            this.API.UpdateRecord(this.Domain, this.Record, (DNSRecord)e.Argument,
+                message => worker.ReportProgress(0, message),
+                () => worker.ReportProgress(1, "Accepted. Close to continue in background."));
+        }
 
-            string[] retryErrors = {
-                                    "CNAME_must_be_only_record",
-                                    "CNAME_already_on_record",
-                                    "record_already_exists_remove_first",
-                                    "internal_error_updating_zone",
-                                    "internal_error_could_not_load_zone",
-                                    "internal_error_could_not_add_record"
-                                   };
-
-            bool finish = false;
-
-            while (!finish)
+        void Record_ProgressChanged(object sender, ProgressChangedEventArgs e)
+        {
+            string message = Convert.ToString(e.UserState);
+            if (e.ProgressPercentage == 1)
             {
-                try
-                {
-                    this.API.DNS.AddRecord((DNSRecord)e.Argument);
-                    finish = true;
-                }
-                catch (Exception x)
-                {
-                    if (!retryErrors.Contains(x.Message))
-                    {
-                        throw x;
-                    }
-                }
+                this.OperationAccepted = true;
+                this.buttonCancel.Enabled = true;
+                this.buttonCancel.Text = "Close";
             }
+            if (this.OperationDetached)
+            {
+                if (this.BackgroundStatusChanged != null) this.BackgroundStatusChanged(message);
+                return;
+            }
+            this.labelProgress.Text = message;
+        }
 
-            System.Threading.Thread.Sleep(3000);
+        void AddEdit_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (!this.OperationAccepted && (this.AddRecord.IsBusy || this.EditRecord.IsBusy))
+            {
+                this.labelProgress.Text = "Wait for DreamHost to accept the change before closing.";
+                e.Cancel = true;
+            }
+            else if (this.OperationAccepted)
+            {
+                this.OperationDetached = true;
+            }
         }
 
         private void buttonSave_Click(object sender, EventArgs e)
@@ -210,7 +175,9 @@ namespace DNS_Manager
             {
                 this.buttonSave.Enabled = false;
                 this.buttonCancel.Enabled = false;
-                this.textBoxComment.Enabled = false;
+                this.buttonCancel.Text = "Cancel";
+                this.OperationAccepted = false;
+                this.labelProgress.Text = "Sending DNS change...";
                 this.textBoxValue.Enabled = false;
                 this.textBoxRecord.Enabled = false;
                 this.comboBoxType.Enabled = false;
@@ -233,8 +200,7 @@ namespace DNS_Manager
                         {
                             record = this.textBoxRecord.Text,
                             value = this.textBoxValue.Text,
-                            type = this.comboBoxType.Text,
-                            comment = this.textBoxComment.Text
+                            type = this.comboBoxType.Text
                         };
         }
 
