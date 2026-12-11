@@ -1,9 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Windows.Forms;
-using clempaul;
 
 namespace DNS_Manager
 {
@@ -23,6 +20,9 @@ namespace DNS_Manager
             // Enter existing key
 
             this.textBoxKey.Text = Properties.Settings.Default.APIKey;
+            this.textBoxDomain.Text = String.IsNullOrWhiteSpace(Properties.Settings.Default.DomainList)
+                ? Properties.Settings.Default.Domain
+                : Properties.Settings.Default.DomainList;
 
             // Set up Background Worker thread
 
@@ -51,46 +51,27 @@ namespace DNS_Manager
         {
             // If key has been entered check it in worker thread, else display error.
 
-            if (this.textBoxKey.Text == string.Empty)
+            string[] domains = Utilities.ParseDomains(this.textBoxDomain.Text);
+            if (this.textBoxKey.Text.Trim() == string.Empty || domains.Length == 0)
             {
-                MessageBox.Show("You must enter an API Key", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Enter a DreamHost API key and at least one domain.", "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             else
             {
                 this.buttonSave.Enabled = false;
                 this.labelKeyCheck.Text = "Checking key...";
-                this.Checker.RunWorkerAsync(this.textBoxKey.Text);
+                this.Checker.RunWorkerAsync(new[] { this.textBoxKey.Text.Trim(), Utilities.SerializeDomains(domains) });
             }
         }
 
         private void Checker_DoWork(object sender, DoWorkEventArgs e)
         {
-            // Get API Methods
-            string Key = (string)e.Argument;
-
-            DreamhostAPI API = new DreamhostAPI(Key);
-
-            IEnumerable<string> Methods = API.ListAccessibleMethods();
-
-            // Add unavailable methods to list
-
-            string[] RequiredMethods = {
-                                        "dns-list_records",
-                                        "dns-add_record",
-                                        "dns-remove_record"
-                                       };
-
-            List<string> MissingMethods = new List<string>();
-
-            foreach (string m in RequiredMethods)
-            {
-                if (!Methods.Contains(m))
-                {
-                    MissingMethods.Add(m);
-                }
-            }
-
-            e.Result = MissingMethods;
+            string[] args = (string[])e.Argument;
+            string[] domains = Utilities.ParseDomains(args[1]);
+            var api = new DreamhostAPI(args[0]);
+            foreach (string domain in domains)
+                api.ListRecords(domain);
+            e.Result = domains;
         }
 
         void Checker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
@@ -105,32 +86,19 @@ namespace DNS_Manager
 
                 if (MessageBox.Show(e.Error.Message, "Dreamhost DNS Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error) == DialogResult.Retry)
                 {
-                    this.Checker.RunWorkerAsync(this.textBoxKey.Text);
+                    this.Checker.RunWorkerAsync(new[] { this.textBoxKey.Text.Trim(), Utilities.SerializeDomains(Utilities.ParseDomains(this.textBoxDomain.Text)) });
                     return;
                 } 
             }
-
-            // If missing functions returned
-
-            else if (e.Result.GetType() == typeof(List<string>) && ((List<string>)e.Result).Count > 0)
-            {
-                string ErrorMessage = "The key does not have access to the following functions:";
-
-                foreach (string m in (List<string>)e.Result)
-                {
-                    ErrorMessage += "\n - " + m;
-                }
-
-                MessageBox.Show(ErrorMessage, "Dreamhost DNS Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-
-            // If key valid
 
             else
             {
                 // Save key
 
-                Properties.Settings.Default.APIKey = this.textBoxKey.Text;
+                Properties.Settings.Default.APIKey = this.textBoxKey.Text.Trim();
+                string[] domains = (string[])e.Result;
+                Properties.Settings.Default.DomainList = Utilities.SerializeDomains(domains);
+                Properties.Settings.Default.Domain = domains[0];
                 Properties.Settings.Default.Save();
 
                 // Set dialog result and return.

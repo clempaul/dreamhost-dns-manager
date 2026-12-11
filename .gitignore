@@ -1,3 +1,10 @@
 .vs
 bin
 obj
+/DNS Manager Installer/Release
+/DNS Manager/DNS Manager.csproj.user
+/DNS Manager Installer/DebugNS Manager Installer.tmp
+*.msi
+*.exe
+/UpgradeLog.htm
+/UpgradeLog2.htm
